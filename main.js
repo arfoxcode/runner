@@ -1,6 +1,6 @@
 (function () {
   const PLUGIN_ID = "com.arfoxcode.runner_python_node";
-  const VERSION = "0.5.1";
+  const VERSION = "0.6.0";
   const FORCE_FLOATING_BUTTON_MIGRATION = true;
   const FLOATING_POS_KEY = "runner-kode-floating-position";
 
@@ -80,7 +80,25 @@
     mli: "ocaml",
 
     groovy: "groovy",
-    gvy: "groovy"
+    gvy: "groovy",
+
+    sql: "sql",
+
+    erl: "erlang",
+    escript: "erlang",
+
+    pro: "prolog",
+    prolog: "prolog",
+
+    rkt: "racket",
+
+    scm: "scheme",
+
+    lisp: "commonlisp",
+    lsp: "commonlisp",
+    cl: "commonlisp",
+
+    tcl: "tcl"
   };
 
   const LANGUAGE_LABEL = {
@@ -112,7 +130,14 @@
     elixir: "Elixir",
     clojure: "Clojure",
     ocaml: "OCaml",
-    groovy: "Groovy"
+    groovy: "Groovy",
+    sql: "SQL (SQLite)",
+    erlang: "Erlang",
+    prolog: "Prolog",
+    racket: "Racket",
+    scheme: "Scheme",
+    commonlisp: "Common Lisp",
+    tcl: "Tcl"
   };
 
   const config = {
@@ -145,6 +170,14 @@
     clojureCommand: "clojure",
     ocamlCommand: "ocaml",
     groovyCommand: "groovy",
+    sqlCommand: "sqlite3",
+    sqlDatabase: ":memory:",
+    erlangCommand: "escript",
+    prologCommand: "swipl",
+    racketCommand: "racket",
+    schemeCommand: "guile",
+    lispCommand: "sbcl --script",
+    tclCommand: "tclsh",
     cStandard: "c17",
     cppStandard: "c++17",
 
@@ -358,6 +391,13 @@
     if (/\bclojure\b|lang-clojure|language-clojure/.test(joined)) return "clojure";
     if (/\bocaml\b|lang-ocaml|language-ocaml/.test(joined)) return "ocaml";
     if (/\bgroovy\b|lang-groovy|language-groovy/.test(joined)) return "groovy";
+    if (/\bsql\b|ace\/mode\/(sql|mysql|pgsql|sqlserver)|lang-sql|language-sql/.test(joined)) return "sql";
+    if (/\berlang\b|ace\/mode\/erlang|lang-erlang|language-erlang/.test(joined)) return "erlang";
+    if (/\bprolog\b|lang-prolog|language-prolog/.test(joined)) return "prolog";
+    if (/\bracket\b|lang-racket|language-racket/.test(joined)) return "racket";
+    if (/\bscheme\b|ace\/mode\/scheme|lang-scheme|language-scheme/.test(joined)) return "scheme";
+    if (/\blisp\b|ace\/mode\/lisp|lang-lisp|language-lisp/.test(joined)) return "commonlisp";
+    if (/\btcl\b|ace\/mode\/tcl|lang-tcl|language-tcl/.test(joined)) return "tcl";
     if (/\bc\b|lang-c|language-c/.test(joined)) return "c";
     if (/\br\b|lang-r|language-r/.test(joined)) return "r";
 
@@ -408,6 +448,13 @@
     if (kind === "clojure") return "clj";
     if (kind === "ocaml") return "ml";
     if (kind === "groovy") return "groovy";
+    if (kind === "sql") return "sql";
+    if (kind === "erlang") return "erl";
+    if (kind === "prolog") return "pro";
+    if (kind === "racket") return "rkt";
+    if (kind === "scheme") return "scm";
+    if (kind === "commonlisp") return "lisp";
+    if (kind === "tcl") return "tcl";
     return "txt";
   }
 
@@ -644,6 +691,15 @@
     return tag;
   }
 
+  function sqlDatabaseValue() {
+    const db = String(config.sqlDatabase || "").trim();
+    return db && db !== ":memory:" ? db : "";
+  }
+
+  function sqlDatabaseLabel() {
+    return sqlDatabaseValue() || ":memory:";
+  }
+
   function getCommandForKind(kind) {
     if (kind === "python") return config.pythonCommand || "python3";
     if (kind === "node") return config.nodeCommand || "node";
@@ -673,6 +729,13 @@
     if (kind === "clojure") return config.clojureCommand || "clojure";
     if (kind === "ocaml") return config.ocamlCommand || "ocaml";
     if (kind === "groovy") return config.groovyCommand || "groovy";
+    if (kind === "sql") return `${config.sqlCommand || "sqlite3"} ${sqlDatabaseLabel()}`;
+    if (kind === "erlang") return config.erlangCommand || "escript";
+    if (kind === "prolog") return `${config.prologCommand || "swipl"} -q -t halt`;
+    if (kind === "racket") return config.racketCommand || "racket";
+    if (kind === "scheme") return config.schemeCommand || "guile";
+    if (kind === "commonlisp") return config.lispCommand || "sbcl --script";
+    if (kind === "tcl") return config.tclCommand || "tclsh";
     return "";
   }
 
@@ -737,6 +800,21 @@
     if (kind === "clojure") return simpleRunner(config.clojureCommand || "clojure");
     if (kind === "ocaml") return simpleRunner(config.ocamlCommand || "ocaml");
     if (kind === "groovy") return simpleRunner(config.groovyCommand || "groovy");
+    if (kind === "erlang") return simpleRunner(config.erlangCommand || "escript");
+    if (kind === "racket") return simpleRunner(config.racketCommand || "racket");
+    if (kind === "scheme") return simpleRunner(config.schemeCommand || "guile");
+    if (kind === "commonlisp") return simpleRunner(config.lispCommand || "sbcl --script");
+    if (kind === "tcl") return simpleRunner(config.tclCommand || "tclsh");
+
+    if (kind === "prolog") {
+      return `${config.prologCommand || "swipl"} -q -t halt ${pathRef}`;
+    }
+
+    if (kind === "sql") {
+      const db = sqlDatabaseValue();
+      const dbArg = db ? shellPathQuote(db) : '":memory:"';
+      return `${config.sqlCommand || "sqlite3"} -bail -header -column ${dbArg} < ${pathRef}`;
+    }
 
     if (kind === "go") {
       return [
@@ -952,7 +1030,7 @@
     if (!kind) {
       alertBox(
         "Runner Kode",
-        "Unsupported file. Supported: Python, Node.js, PHP, Rust, Java, Kotlin, C, and C++."
+        "Unsupported file. Supported: " + Object.values(LANGUAGE_LABEL).join(", ") + "."
       );
       return;
     }
@@ -1093,7 +1171,9 @@
 .hs .lhs .scala .sc
 .zig .nim .jl .ex .exs
 .clj .cljs .cljc .ml .mli
-.groovy .gvy</div>
+.groovy .gvy .sql
+.erl .escript .pro .prolog
+.rkt .scm .lisp .lsp .cl .tcl</div>
         </div>
 
         <div class="rk-card">
@@ -1106,7 +1186,7 @@
         <div class="rk-card">
           <p class="rk-sub">Basic Termux setup:</p>
           <div class="rk-code">pkg update -y
-pkg install -y python nodejs-lts php rust openjdk-17 clang kotlin ruby perl lua go</div>
+pkg install -y python nodejs-lts php rust openjdk-17 clang kotlin ruby perl lua go sqlite</div>
         </div>
       </div>
     `;
@@ -1151,12 +1231,19 @@ pkg install -y python nodejs-lts php rust openjdk-17 clang kotlin ruby perl lua 
             'printf "\n%s\n" "Elixir:" && (elixir --version 2>&1 | head -n 1 || printf "%s\n" "Missing: install elixir if available")',
             'printf "\n%s\n" "Clojure:" && (clojure --version 2>&1 || printf "%s\n" "Missing: install clojure if available")',
             'printf "\n%s\n" "OCaml:" && (ocaml -version 2>&1 || printf "%s\n" "Missing: install ocaml if available")',
-            'printf "\n%s\n" "Groovy:" && (groovy --version 2>&1 | head -n 1 || printf "%s\n" "Missing: install groovy if available")'
+            'printf "\n%s\n" "Groovy:" && (groovy --version 2>&1 | head -n 1 || printf "%s\n" "Missing: install groovy if available")',
+            'printf "\n%s\n" "SQLite:" && (command -v sqlite3 >/dev/null 2>&1 && sqlite3 --version || printf "%s\n" "Missing: pkg install sqlite")',
+            'printf "\n%s\n" "Erlang:" && (command -v escript >/dev/null 2>&1 && printf "%s\n" "escript found" || printf "%s\n" "Missing: pkg install erlang if available")',
+            'printf "\n%s\n" "Prolog:" && (command -v swipl >/dev/null 2>&1 && swipl --version || printf "%s\n" "Missing: pkg install swi-prolog if available")',
+            'printf "\n%s\n" "Racket:" && (command -v racket >/dev/null 2>&1 && racket --version || printf "%s\n" "Missing: pkg install racket if available")',
+            'printf "\n%s\n" "Scheme (Guile):" && (command -v guile >/dev/null 2>&1 && guile --version | head -n 1 || printf "%s\n" "Missing: pkg install guile if available")',
+            'printf "\n%s\n" "Common Lisp (SBCL):" && (command -v sbcl >/dev/null 2>&1 && sbcl --version || printf "%s\n" "Missing: pkg install sbcl if available")',
+            'printf "\n%s\n" "Tcl:" && (command -v tclsh >/dev/null 2>&1 && printf "%s\n" "tclsh found" || printf "%s\n" "Missing: pkg install tcl")'
           ].join(" && "));
         }
 
         if (action === "setup") {
-          return runInTerminal('printf "%s\n" "pkg update -y && pkg install -y python nodejs-lts php rust openjdk-17 clang kotlin ruby perl lua go clang"');
+          return runInTerminal('printf "%s\n" "pkg update -y && pkg install -y python nodejs-lts php rust openjdk-17 clang kotlin ruby perl lua go sqlite"');
         }
       });
     });
@@ -2055,6 +2142,54 @@ pkg install -y python nodejs-lts php rust openjdk-17 clang kotlin ruby perl lua 
         text: "Groovy command",
         prompt: "Groovy command",
         value: "groovy"
+      },
+      {
+        key: "sqlCommand",
+        text: "SQL command (SQLite)",
+        prompt: "SQL command",
+        value: "sqlite3"
+      },
+      {
+        key: "sqlDatabase",
+        text: "SQL database (:memory: or file path)",
+        prompt: "SQL database",
+        value: ":memory:"
+      },
+      {
+        key: "erlangCommand",
+        text: "Erlang command",
+        prompt: "Erlang command",
+        value: "escript"
+      },
+      {
+        key: "prologCommand",
+        text: "Prolog command",
+        prompt: "Prolog command",
+        value: "swipl"
+      },
+      {
+        key: "racketCommand",
+        text: "Racket command",
+        prompt: "Racket command",
+        value: "racket"
+      },
+      {
+        key: "schemeCommand",
+        text: "Scheme command",
+        prompt: "Scheme command",
+        value: "guile"
+      },
+      {
+        key: "lispCommand",
+        text: "Common Lisp command",
+        prompt: "Common Lisp command",
+        value: "sbcl --script"
+      },
+      {
+        key: "tclCommand",
+        text: "Tcl command",
+        prompt: "Tcl command",
+        value: "tclsh"
       },
       {
         key: "cStandard",

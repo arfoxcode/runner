@@ -1,19 +1,12 @@
 # Runner Kode
 
-## Version 0.5.1
+## Version 0.6.0
 
-Publish-safe cleanup for the Acode plugin listing.
+New in this version:
 
-Changes:
-
-- Reduced manifest keywords to a concise list.
-- Removed bundled example files from the release ZIP.
-- Removed empty author email from `plugin.json`.
-- Kept all language runner logic from v0.5.0.
-- Kept floating Run button and safe SAF path handling.
-
-This version is intended for publishing/update upload.
-
+- **SQL support** through SQLite (`.sql`).
+- Erlang, Prolog, Racket, Scheme, Common Lisp, and Tcl.
+- New command settings for every new language.
 
 Runner Kode is a multi-language code runner plugin for Acode. It runs source files through AcodeX/Termux and provides a floating **Run** button inside the editor.
 
@@ -73,13 +66,20 @@ Not every language is guaranteed to be available on every Termux setup. Runner K
 .clj .cljs .cljc
 .ml .mli
 .groovy .gvy
+.sql
+.erl .escript
+.pro .prolog
+.rkt
+.scm
+.lisp .lsp .cl
+.tcl
 ```
 
 ## Recommended Basic Packages
 
 ```sh
 pkg update -y
-pkg install -y python nodejs-lts php rust openjdk-17 clang kotlin ruby perl lua go
+pkg install -y python nodejs-lts php rust openjdk-17 clang kotlin ruby perl lua go sqlite
 ```
 
 Extra languages may require additional packages or manual installation depending on your Termux repository.
@@ -89,6 +89,27 @@ For TypeScript, a common setup is:
 ```sh
 npm install -g tsx
 ```
+
+## SQL (SQLite)
+
+`.sql` files are executed with the `sqlite3` command-line tool:
+
+```sh
+sqlite3 -bail -header -column ":memory:" < file.sql
+```
+
+- Default database is `:memory:`, so nothing is left behind after a run.
+- Set **SQL database** in plugin settings to a `.db` file path to keep data between runs.
+- `-bail` stops at the first error. `-header -column` prints SELECT results as a readable table.
+- This is SQLite syntax. MySQL/PostgreSQL-only syntax (for example `AUTO_INCREMENT` or `ENGINE=InnoDB`) will fail.
+- Install: `pkg install sqlite`
+
+## Notes on the new languages
+
+- **Erlang** runs through `escript`, so the file must define `main/1`.
+- **Prolog** is loaded with `swipl -q -t halt`. Use `:- initialization(main).` to run code. The `.pl` extension stays reserved for Perl, use `.pro` or `.prolog`.
+- **Common Lisp** runs with `sbcl --script`.
+- Availability of Erlang, Prolog, Racket, Guile, SBCL, and Tcl depends on your Termux repository.
 
 ## How Runner Kode Executes Files
 

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.0
+
+- Added SQL support, executed with SQLite (`.sql`).
+- SQL runs with `sqlite3 -bail -header -column`, so errors stop the script and SELECT results are shown as a table.
+- Added `SQL database` setting: `:memory:` (default) or a path to a `.db` file.
+- Added Erlang (`.erl`, `.escript`, runs with `escript`).
+- Added Prolog (`.pro`, `.prolog`, runs with `swipl`). `.pl` stays mapped to Perl.
+- Added Racket (`.rkt`), Scheme (`.scm`, Guile), Common Lisp (`.lisp`, `.lsp`, `.cl`, SBCL), and Tcl (`.tcl`).
+- Added command settings for every new language.
+- Toolchain check now includes the new languages and prints the install hint when a tool is missing.
+- The "Unsupported file" message now lists every supported language automatically.
+- Termux setup command now includes `sqlite`.
+- Existing languages and run commands are unchanged.
+
 ## 0.5.1
 
 - Publish-safe cleanup for Acode upload.
