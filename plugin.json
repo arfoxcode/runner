@@ -1,0 +1,42 @@
+{
+  "$schema": "https://acode.app/schema/plugin/v0.1.0.json",
+  "id": "com.arfoxcode.runner_python_node",
+  "name": "Runner Kode",
+  "main": "main.js",
+  "version": "0.5.1",
+  "readme": "readme.md",
+  "icon": "icon.png",
+  "files": [],
+  "minVersionCode": 316,
+  "license": "MIT",
+  "keywords": [
+    "runner",
+    "code runner",
+    "acode",
+    "acodex",
+    "termux",
+    "python",
+    "javascript",
+    "typescript",
+    "php",
+    "rust",
+    "java",
+    "kotlin",
+    "c",
+    "cpp",
+    "go",
+    "ruby",
+    "lua",
+    "shell",
+    "compiler",
+    "interpreter"
+  ],
+  "changelogs": "changelogs.md",
+  "price": 0,
+  "permissions": [],
+  "author": {
+    "name": "arfoxcode",
+    "github": "arfoxcode"
+  },
+  "description": "Multi-language code runner for Acode using AcodeX/Termux, with a floating Run button and safe Android SAF path handling."
+}
