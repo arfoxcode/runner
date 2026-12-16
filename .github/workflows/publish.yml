@@ -1,0 +1,87 @@
+name: Publish to Acode
+
+# Publishes a new version of the plugin to acode.app.
+#   - Push a tag like v0.7.0 (must match "version" in plugin.json), or
+#   - Run it by hand from the Actions tab (workflow_dispatch).
+# The API key is NEVER written in this file. It comes from the repository
+# secret ACODE_API_KEY (Settings > Secrets and variables > Actions).
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: acode-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check secret is configured
+        env:
+          ACODE_API_KEY: ${{ secrets.ACODE_API_KEY }}
+        run: |
+          if [ -z "$ACODE_API_KEY" ]; then
+            echo "::error title=Missing secret::Add ACODE_API_KEY in Settings > Secrets and variables > Actions. Create the key at https://acode.app/api-keys"
+            exit 1
+          fi
+
+      - name: Check tag matches plugin.json version
+        if: github.ref_type == 'tag'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION="$(node -p 'require("./plugin.json").version')"
+          if [ "${TAG#v}" != "$VERSION" ]; then
+            echo "::error title=Version mismatch::Tag is '$TAG' but plugin.json version is '$VERSION'. Bump plugin.json (and VERSION in main.js) or fix the tag."
+            exit 1
+          fi
+
+      - name: Check main.js VERSION matches plugin.json
+        run: |
+          VERSION="$(node -p 'require("./plugin.json").version')"
+          if ! grep -q "const VERSION = \"$VERSION\";" main.js; then
+            echo "::error title=Version mismatch::main.js VERSION is not $VERSION"
+            exit 1
+          fi
+
+      - name: Build plugin.zip
+        run: |
+          node -e '
+            const fs = require("fs");
+            const m = require("./plugin.json");
+            const list = ["plugin.json", m.main, m.readme, m.icon, m.changelogs, ...(m.files || [])];
+            const files = [...new Set(list.filter(Boolean))];
+            const missing = files.filter((f) => !fs.existsSync(f));
+            if (missing.length) {
+              console.error("::error title=Missing files::" + missing.join(", "));
+              process.exit(1);
+            }
+            fs.writeFileSync("zip-files.txt", files.join("\n") + "\n");
+          '
+          rm -f plugin.zip
+          zip -r -@ plugin.zip < zip-files.txt
+          rm -f zip-files.txt
+          echo "### plugin.zip" >> "$GITHUB_STEP_SUMMARY"
+          unzip -l plugin.zip | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugin-zip
+          path: plugin.zip
+          retention-days: 30
+
+      - name: Publish to acode.app
+        id: publish
+        uses: Acode-Foundation/publish-plugin@v1
+        with:
+          api-key: ${{ secrets.ACODE_API_KEY }}
+          zip: plugin.zip
