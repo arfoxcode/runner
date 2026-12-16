@@ -1,6 +1,6 @@
 (function () {
   const PLUGIN_ID = "com.arfoxcode.runner_python_node";
-  const VERSION = "0.6.0";
+  const VERSION = "0.7.0";
   const FORCE_FLOATING_BUTTON_MIGRATION = true;
   const FLOATING_POS_KEY = "runner-kode-floating-position";
 
@@ -153,6 +153,7 @@
     zshCommand: "zsh",
     goCommand: "go",
     rustCompiler: "rustc",
+    cargoCommand: "cargo",
     javaCompiler: "javac",
     javaRuntime: "java",
     kotlinCompiler: "kotlinc",
@@ -182,6 +183,7 @@
     cppStandard: "c++17",
 
     autoSave: true,
+    rustUseCargo: true,
     showFloatingButton: true,
     showSideButton: true,
     showDebugPath: true,
@@ -712,7 +714,11 @@
     if (kind === "bash") return config.bashCommand || "bash";
     if (kind === "zsh") return config.zshCommand || "zsh";
     if (kind === "go") return `${config.goCommand || "go"} run`;
-    if (kind === "rust") return config.rustCompiler || "rustc";
+    if (kind === "rust") {
+      return config.rustUseCargo !== false
+        ? `${config.rustCompiler || "rustc"} (or ${config.cargoCommand || "cargo"} run if Cargo.toml found)`
+        : config.rustCompiler || "rustc";
+    }
     if (kind === "java") return `${config.javaCompiler || "javac"} + ${config.javaRuntime || "java"}`;
     if (kind === "kotlin" || kind === "kotlin-script") return config.kotlinCompiler || "kotlinc";
     if (kind === "c") return config.cCompiler || "cc";
@@ -772,6 +778,47 @@
       workingDir: "${TMPDIR:-/tmp}/runner-kode/source",
       sourceMode: "temp-base64"
     };
+  }
+
+  // One-line POSIX sh script (wrapped in a subshell so cd/export stay local).
+  // 1. Walk up from the file to the nearest Cargo.toml.
+  // 2. Only treat the file as part of that package if it lives in src/ or examples/.
+  //    Anything else (scratch files, tests/, other folders) falls back to rustc.
+  // 3. src/bin/<name> -> --bin, examples/<name> -> --example, other src/ -> default bin.
+  // 4. Projects on shared storage cannot execute binaries (noexec), so the
+  //    target directory is moved to $TMPDIR, same idea as the rustc path.
+  function rustCargoOrRustcLine(pathRef, rustcChain) {
+    const cargo = config.cargoCommand || "cargo";
+
+    return [
+      "(",
+      `RK_FILE=${pathRef};`,
+      'RK_PROJ=""; RK_D="$(dirname "$RK_FILE")";',
+      'while [ -n "$RK_D" ] && [ "$RK_D" != "/" ] && [ "$RK_D" != "." ]; do',
+      'if [ -f "$RK_D/Cargo.toml" ]; then RK_PROJ="$RK_D"; break; fi;',
+      'RK_D="$(dirname "$RK_D")";',
+      "done;",
+      'RK_ARGS="";',
+      'if [ -n "$RK_PROJ" ]; then',
+      'RK_REL="${RK_FILE#"$RK_PROJ"/}";',
+      'case "$RK_REL" in',
+      'src/bin/*) RK_N="${RK_REL#src/bin/}"; RK_N="${RK_N%%/*}"; RK_ARGS="--bin ${RK_N%.rs}";;',
+      // Package has extra binaries and no default-run: pick the package's own bin.
+      `src/*) if [ -d "$RK_PROJ/src/bin" ] && ! grep -q "^default-run" "$RK_PROJ/Cargo.toml"; then RK_PKG="$(grep -m 1 "^name" "$RK_PROJ/Cargo.toml" | cut -d\\" -f2)"; if [ -n "$RK_PKG" ]; then RK_ARGS="--bin $RK_PKG"; fi; fi;;`,
+      'examples/*) RK_N="${RK_REL#examples/}"; RK_N="${RK_N%%/*}"; RK_ARGS="--example ${RK_N%.rs}";;',
+      '*) RK_PROJ="";;',
+      "esac;",
+      "fi;",
+      'if [ -n "$RK_PROJ" ]; then',
+      'cd "$RK_PROJ" || exit 1;',
+      'case "$RK_PROJ" in /sdcard/*|/storage/*) export CARGO_TARGET_DIR="${TMPDIR:-/tmp}/runner-kode/cargo/$(printf %s "$RK_PROJ" | cksum | cut -d" " -f1)";; esac;',
+      'printf "Cargo project: %s\\n" "$RK_PROJ";',
+      `${cargo} run $RK_ARGS;`,
+      "else",
+      `${rustcChain};`,
+      "fi",
+      ")"
+    ].join(" ");
   }
 
   function buildLanguageRunLine(kind, sourcePath, filename, text) {
@@ -842,14 +889,23 @@
     }
 
     if (kind === "rust") {
-      return [
-        `RK_FILE=${pathRef}`,
+      const rustcSteps = [
         'RK_BUILD_DIR="${TMPDIR:-/tmp}/runner-kode/build"',
         'mkdir -p "$RK_BUILD_DIR"',
         `RK_OUT="$RK_BUILD_DIR/${safeBase}"`,
         `${config.rustCompiler || "rustc"} "$RK_FILE" -o "$RK_OUT"`,
         '"$RK_OUT"'
-      ].join(" && ");
+      ];
+
+      // Cargo is only searched for real file paths. A temporary SAF copy
+      // ($RK_FILE) has no project around it, so it always uses plain rustc.
+      const cargoPossible = config.rustUseCargo !== false && sourcePath !== "$RK_FILE";
+
+      if (!cargoPossible) {
+        return [`RK_FILE=${pathRef}`].concat(rustcSteps).join(" && ");
+      }
+
+      return rustCargoOrRustcLine(pathRef, rustcSteps.join(" && "));
     }
 
     if (kind === "java") {
@@ -1215,6 +1271,7 @@ pkg install -y python nodejs-lts php rust openjdk-17 clang kotlin ruby perl lua 
             'printf "\n%s\n" "Zsh:" && (zsh --version 2>&1 || printf "%s\n" "Missing: pkg install zsh")',
             'printf "\n%s\n" "Go:" && (go version 2>&1 || printf "%s\n" "Missing: pkg install golang")',
             'printf "\n%s\n" "Rust:" && (rustc --version 2>&1 || printf "%s\n" "Missing: pkg install rust")',
+            'printf "\n%s\n" "Cargo:" && (command -v cargo >/dev/null 2>&1 && cargo --version || printf "%s\n" "Missing: pkg install rust (includes cargo)")',
             'printf "\n%s\n" "Java:" && (java -version 2>&1 | head -n 1 || printf "%s\n" "Missing: pkg install openjdk-17")',
             'printf "\n%s\n" "Javac:" && (javac -version 2>&1 || printf "%s\n" "Missing: pkg install openjdk-17")',
             'printf "\n%s\n" "Kotlin:" && (kotlinc -version 2>&1 | head -n 1 || printf "%s\n" "Missing: pkg install kotlin")',
@@ -1970,6 +2027,12 @@ pkg install -y python nodejs-lts php rust openjdk-17 clang kotlin ruby perl lua 
         value: false
       },
       {
+        key: "rustUseCargo",
+        text: "Rust: use Cargo when Cargo.toml is found",
+        checkbox: true,
+        value: true
+      },
+      {
         key: "pythonCommand",
         text: "Python command",
         prompt: "Python command",
@@ -2142,6 +2205,12 @@ pkg install -y python nodejs-lts php rust openjdk-17 clang kotlin ruby perl lua 
         text: "Groovy command",
         prompt: "Groovy command",
         value: "groovy"
+      },
+      {
+        key: "cargoCommand",
+        text: "Cargo command",
+        prompt: "Cargo command",
+        value: "cargo"
       },
       {
         key: "sqlCommand",

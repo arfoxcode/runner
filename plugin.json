@@ -3,7 +3,7 @@
   "id": "com.arfoxcode.runner_python_node",
   "name": "Runner Kode",
   "main": "main.js",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "readme": "readme.md",
   "icon": "icon.png",
   "files": [],
@@ -37,7 +37,8 @@
     "racket",
     "scheme",
     "lisp",
-    "tcl"
+    "tcl",
+    "cargo"
   ],
   "changelogs": "changelogs.md",
   "price": 0,

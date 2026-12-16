@@ -1,8 +1,14 @@
 # Runner Kode
 
-## Version 0.6.0
+## Version 0.7.0
 
 New in this version:
+
+- **Rust projects run with Cargo** when a `Cargo.toml` is found (see "Rust and Cargo" below).
+
+## Version 0.6.0
+
+Previous version:
 
 - **SQL support** through SQLite (`.sql`).
 - Erlang, Prolog, Racket, Scheme, Common Lisp, and Tcl.
@@ -89,6 +95,23 @@ For TypeScript, a common setup is:
 ```sh
 npm install -g tsx
 ```
+
+## Rust and Cargo
+
+Runner Kode looks for the nearest `Cargo.toml` above the open file.
+
+| Open file | Command |
+|---|---|
+| `src/main.rs` or any other file in `src/` | `cargo run` (main binary) |
+| `src/bin/foo.rs` or `src/bin/foo/main.rs` | `cargo run --bin foo` |
+| `examples/foo.rs` | `cargo run --example foo` |
+| anywhere else, or no `Cargo.toml` | `rustc file.rs` (as before) |
+
+- If the package has extra binaries in `src/bin` and no `default-run`, the binary named after the package is used.
+- Projects under `/sdcard` or `/storage` build into `$TMPDIR/runner-kode/cargo/`, because binaries cannot run from shared storage.
+- Turn the behaviour off with **Rust: use Cargo when Cargo.toml is found**.
+- Cargo is included in `pkg install rust`.
+- Workspaces with several `[[bin]]` entries that are not in `src/bin` may need `default-run` in `Cargo.toml`.
 
 ## SQL (SQLite)
 

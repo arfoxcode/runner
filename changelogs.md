@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.0
+
+- Rust now uses Cargo automatically when the file belongs to a Cargo project.
+- The nearest `Cargo.toml` above the file is used. The file must be inside `src/` or `examples/`, otherwise plain `rustc` is used (scratch files next to a project are not hijacked by it).
+- `src/bin/<name>` runs `cargo run --bin <name>`, `examples/<name>` runs `cargo run --example <name>`.
+- Other `src/` files run the package's main binary. If the package has extra binaries in `src/bin` and no `default-run`, the package-named binary is used.
+- Projects on shared storage (`/sdcard`, `/storage`) build into `$TMPDIR` because binaries cannot be executed from shared storage.
+- Added settings: `Rust: use Cargo when Cargo.toml is found` (on by default) and `Cargo command`.
+- Added Cargo to the toolchain check.
+- Standalone Rust files and temporary SAF copies still use `rustc`, exactly as before.
+
 ## 0.6.0
 
 - Added SQL support, executed with SQLite (`.sql`).
