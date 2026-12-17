@@ -3,7 +3,7 @@
   "id": "com.arfoxcode.runner_python_node",
   "name": "Runner Kode",
   "main": "main.js",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "readme": "readme.md",
   "icon": "icon.png",
   "files": [],
