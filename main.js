@@ -1,6 +1,6 @@
 (function () {
   const PLUGIN_ID = "com.arfoxcode.runner_python_node";
-  const VERSION = "0.7.0";
+  const VERSION = "0.7.1";
   const FORCE_FLOATING_BUTTON_MIGRATION = true;
   const FLOATING_POS_KEY = "runner-kode-floating-position";
 
