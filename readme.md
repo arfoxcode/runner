@@ -1,47 +1,16 @@
 # Runner Kode
 
-## Version 0.7.0
+A multi-language code runner plugin for [Acode](https://acode.app/). It runs source files through AcodeX/Termux and provides a floating **Run** button inside the editor.
 
-New in this version:
+## Features
 
-- **Rust projects run with Cargo** when a `Cargo.toml` is found (see "Rust and Cargo" below).
-
-## Version 0.6.0
-
-Previous version:
-
-- **SQL support** through SQLite (`.sql`).
-- Erlang, Prolog, Racket, Scheme, Common Lisp, and Tcl.
-- New command settings for every new language.
-
-Runner Kode is a multi-language code runner plugin for Acode. It runs source files through AcodeX/Termux and provides a floating **Run** button inside the editor.
-
-## Version 0.5.0
-
-This version expands supported languages beyond Python, JavaScript, PHP, Rust, Java, Kotlin, C, and C++.
-
-New language support includes:
-
-- TypeScript
-- Ruby
-- Perl
-- Lua
-- Shell / Bash / Zsh
-- Go
-- Swift
-- Dart
-- R
-- Haskell
-- Scala
-- Zig
-- Nim
-- Julia
-- Elixir
-- Clojure
-- OCaml
-- Groovy
-
-Not every language is guaranteed to be available on every Termux setup. Runner Kode only provides the command mapping. The required interpreter/compiler must still be installed.
+- Run supported source files directly from Acode.
+- Floating Run button and Acode side Run button.
+- Automatic language detection by file extension.
+- Python, JavaScript/Node.js, TypeScript, PHP, Rust, Java, Kotlin, C, C++, SQL (SQLite), and many more.
+- Safe handling for Android Storage Access Framework (SAF) paths.
+- Configurable interpreter and compiler commands.
+- Rust Cargo project detection.
 
 ## Supported Extensions
 
@@ -81,91 +50,51 @@ Not every language is guaranteed to be available on every Termux setup. Runner K
 .tcl
 ```
 
-## Recommended Basic Packages
+## Requirements
+
+- Acode with a compatible version (minimum version code: 316).
+- AcodeX/Termux configured so the plugin can execute terminal commands.
+- The interpreter or compiler for the language you want to run.
+
+Example basic Termux setup:
 
 ```sh
 pkg update -y
 pkg install -y python nodejs-lts php rust openjdk-17 clang kotlin ruby perl lua go sqlite
 ```
 
-Extra languages may require additional packages or manual installation depending on your Termux repository.
-
-For TypeScript, a common setup is:
+Some languages require additional packages or manual installation. For TypeScript, for example:
 
 ```sh
 npm install -g tsx
 ```
 
-## Rust and Cargo
-
-Runner Kode looks for the nearest `Cargo.toml` above the open file.
-
-| Open file | Command |
-|---|---|
-| `src/main.rs` or any other file in `src/` | `cargo run` (main binary) |
-| `src/bin/foo.rs` or `src/bin/foo/main.rs` | `cargo run --bin foo` |
-| `examples/foo.rs` | `cargo run --example foo` |
-| anywhere else, or no `Cargo.toml` | `rustc file.rs` (as before) |
-
-- If the package has extra binaries in `src/bin` and no `default-run`, the binary named after the package is used.
-- Projects under `/sdcard` or `/storage` build into `$TMPDIR/runner-kode/cargo/`, because binaries cannot run from shared storage.
-- Turn the behaviour off with **Rust: use Cargo when Cargo.toml is found**.
-- Cargo is included in `pkg install rust`.
-- Workspaces with several `[[bin]]` entries that are not in `src/bin` may need `default-run` in `Cargo.toml`.
-
 ## SQL (SQLite)
 
-`.sql` files are executed with the `sqlite3` command-line tool:
+SQL files use SQLite, not MySQL or PostgreSQL syntax.
 
-```sh
-sqlite3 -bail -header -column ":memory:" < file.sql
-```
+- Default database: `:memory:` (temporary).
+- To persist data, change the **SQL database** setting to a database file path.
+- Install SQLite in Termux with `pkg install sqlite`.
 
-- Default database is `:memory:`, so nothing is left behind after a run.
-- Set **SQL database** in plugin settings to a `.db` file path to keep data between runs.
-- `-bail` stops at the first error. `-header -column` prints SELECT results as a readable table.
-- This is SQLite syntax. MySQL/PostgreSQL-only syntax (for example `AUTO_INCREMENT` or `ENGINE=InnoDB`) will fail.
-- Install: `pkg install sqlite`
+## Rust and Cargo
 
-## Notes on the new languages
+When a `Cargo.toml` is found in the parent path, Runner Kode can use Cargo for files in a Cargo project. Standalone Rust files continue to use `rustc`. This behavior can be changed in plugin settings.
 
-- **Erlang** runs through `escript`, so the file must define `main/1`.
-- **Prolog** is loaded with `swipl -q -t halt`. Use `:- initialization(main).` to run code. The `.pl` extension stays reserved for Perl, use `.pro` or `.prolog`.
-- **Common Lisp** runs with `sbcl --script`.
-- Availability of Erlang, Prolog, Racket, Guile, SBCL, and Tcl depends on your Termux repository.
+## Development
 
-## How Runner Kode Executes Files
+1. Fork this repository.
+2. Clone your fork.
+3. Make your changes.
+4. Test the plugin in Acode with the required Termux toolchains.
+5. Open a Pull Request with a clear description of the change.
 
-Runner Kode runs direct paths when Termux can access them:
+Before submitting changes, keep `plugin.json` version and the `VERSION` constant in `main.js` synchronized.
 
-```text
-/sdcard/Projects/main.py
-$HOME/project/main.py
-~/project/main.py
-```
+## Publishing
 
-When Acode provides an Android SAF path or only a relative filename, Runner Kode writes the editor content into:
+Release and Acode Plugin Store publishing instructions are documented in [PUBLISHING.md](PUBLISHING.md). The publishing workflow reads the `ACODE_API_KEY` from GitHub Actions Secrets. Never commit API keys or other credentials.
 
-```text
-${TMPDIR:-/tmp}/runner-kode/source/
-```
+## License
 
-Then it runs that temporary file.
-
-This avoids common Termux path errors such as:
-
-```text
-python3: can't open file '/data/data/com.termux/files/home/main.py'
-```
-
-## Notes
-
-- Best for single-file scripts and small experiments.
-- Large projects using npm scripts, Cargo, Gradle, Maven, CMake, Make, or custom build systems are not detected automatically yet.
-- Compiled languages use temporary build output under `${TMPDIR:-/tmp}/runner-kode/`.
-- Missing interpreter/compiler errors mean the language toolchain is not installed, not that Runner Kode failed.
-- Commands can be changed in plugin settings.
-
-## Author
-
-Created by **arfoxcode**.
+This project is licensed under the [MIT License](LICENSE).
